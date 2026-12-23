@@ -1,3 +1,4 @@
+
 const chart = document.querySelector("#chart");
 const tableBody = document.querySelector("#tableBody");
 const metric = document.querySelector("#metric");
@@ -5,8 +6,11 @@ const status = document.querySelector("#status");
 const sum = document.querySelector("#sum");
 const max = document.querySelector("#max");
 const metricHeader = document.querySelector("#metricHeader");
+
 let rows = [];
+
 const NS = "http://www.w3.org/2000/svg";
+
 function svgElement(tag, attributes = {}, text = "") {
   const el = document.createElementNS(NS, tag);
   for (const [key, value] of Object.entries(attributes))
@@ -14,6 +18,7 @@ function svgElement(tag, attributes = {}, text = "") {
   if (text !== "") el.textContent = text;
   return el;
 }
+
 function renderTable(key) {
   tableBody.replaceChildren();
   for (const item of rows) {
@@ -26,18 +31,60 @@ function renderTable(key) {
     tableBody.append(tr);
   }
 }
+
 function drawChart(key) {
   chart.replaceChildren();
-  // TODO 1: получите максимальное значение rows по ключу key.
-  // TODO 2: определите ширину столбца и масштаб по высоте.
-  // TODO 3: в цикле создайте <rect> и <text> для каждого месяца через svgElement.
-  // TODO 4: добавьте элементы в chart, не забыв подписи значений и ось X.
+  const values = rows.map((item) => item[key]);
+  const maxValue = Math.max(...values);
+  const vb = chart.viewBox.baseVal;
+  const width = vb.width || 600;
+  const height = vb.height || 400;
+  const gap = 10;
+  const barWidth = (width - gap * (rows.length + 1)) / rows.length;
+  const baseline = height - 20;                
+  const scale = (height - 40) / maxValue; 
+
+  rows.forEach((item, i) => {
+    const barHeight = item[key] * scale;
+    const x = gap + i * (barWidth + gap);
+
+    const rect = svgElement("rect", {
+      x,
+      y: baseline - barHeight,
+      width: barWidth,
+      height: barHeight,
+      fill: "steelblue",
+    });
+
+    const valueLabel = svgElement(
+      "text",
+      { x: x + barWidth / 2, y: baseline - barHeight - 5, "text-anchor": "middle" },
+      item[key]
+    );
+
+    const monthLabel = svgElement(
+      "text",
+      { x: x + barWidth / 2, y: height - 5, "text-anchor": "middle" },
+      item.month
+    );
+
+    chart.append(rect, valueLabel, monthLabel);
+  });
 }
+
 function updateDashboard() {
   const key = metric.value;
-  // TODO 5: вызовите drawChart(key) и renderTable(key).
-  // TODO 6: вычислите сумму и максимум, обновите sum, max, metricHeader.
+  drawChart(key);
+  renderTable(key);
+  const values = rows.map((item) => item[key]);
+  const total = values.reduce((acc, value) => acc + value, 0);
+  const maxValue = Math.max(...values);
+  sum.textContent = "Сумма: " + total;
+  max.textContent = "Максимум: " + maxValue;
+  metricHeader.textContent =
+    "Показатель: " + (metric.selectedOptions[0]?.textContent ?? key);
 }
+
 async function loadMetrics() {
   status.textContent = "Получаем показатели…";
   status.classList.remove("error");
@@ -47,11 +94,14 @@ async function loadMetrics() {
     const data = await response.json();
     rows = data.items;
     status.textContent = "Данные за " + data.period + " год загружены.";
-    // TODO 7: вызовите updateDashboard.
+    updateDashboard();
   } catch (error) {
     status.textContent = "Ошибка: " + error.message;
     status.classList.add("error");
   }
 }
-// TODO 8: подпишитесь на изменение metric и на кнопку reload.
+metric.addEventListener("change", updateDashboard);
+const reload = document.querySelector("#reload");
+reload?.addEventListener("click", loadMetrics);
+
 loadMetrics();
